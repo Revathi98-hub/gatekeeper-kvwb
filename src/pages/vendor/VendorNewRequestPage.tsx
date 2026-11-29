@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertOctagon,
   ArrowLeft,
@@ -47,6 +47,7 @@ import {
 
 export function VendorNewRequestPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const { showToast } = useToast();
   const syncVersion = useBackendSync();
@@ -57,7 +58,10 @@ export function VendorNewRequestPage() {
   }, [syncVersion]);
   const timezoneLabel = useMemo(() => getLocalTimezoneLabel(), []);
 
-  const [selectedAssetId, setSelectedAssetId] = useState<string>('');
+  const initialAssetParam = searchParams.get('asset') ?? '';
+  const [selectedAssetId, setSelectedAssetId] = useState<string>(() =>
+    assets.some((asset) => asset.id === initialAssetParam) ? initialAssetParam : '',
+  );
   const [purpose, setPurpose] = useState<string>('');
   const [requestedStart, setRequestedStart] = useState<string>(() =>
     getDefaultStartInputValue(15),
