@@ -20,7 +20,7 @@ import {
 } from '../../components/common';
 import { StatCard } from '../../components/dashboard';
 import { HighRiskMonitoringSection } from '../../components/supervisor';
-import { useNow } from '../../hooks';
+import { useBackendSync, useNow } from '../../hooks';
 import {
   getAllPlantGrants,
   getAllSupervisorRequests,
@@ -36,13 +36,32 @@ import { ROUTES, formatDateTime, isRequestPending } from '../../utils';
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const nowMs = useNow(1000);
+  const syncVersion = useBackendSync();
 
-  const users = useMemo(() => listMockUsers(), []);
-  const assets = useMemo(() => listMockAssets(), []);
-  const requests = useMemo(() => getAllSupervisorRequests(), []);
-  const grants = useMemo(() => getAllPlantGrants(nowMs), [nowMs]);
-  const highRiskRequests = useMemo(() => getHighRiskRequests(), []);
-  const recentAuditEvents = useMemo(() => getAuditLogEntries().slice(0, 6), []);
+  const users = useMemo(() => {
+    void syncVersion;
+    return listMockUsers();
+  }, [syncVersion]);
+  const assets = useMemo(() => {
+    void syncVersion;
+    return listMockAssets();
+  }, [syncVersion]);
+  const requests = useMemo(() => {
+    void syncVersion;
+    return getAllSupervisorRequests();
+  }, [syncVersion]);
+  const grants = useMemo(() => {
+    void syncVersion;
+    return getAllPlantGrants(nowMs);
+  }, [nowMs, syncVersion]);
+  const highRiskRequests = useMemo(() => {
+    void syncVersion;
+    return getHighRiskRequests();
+  }, [syncVersion]);
+  const recentAuditEvents = useMemo(() => {
+    void syncVersion;
+    return getAuditLogEntries().slice(0, 6);
+  }, [syncVersion]);
 
   const requestSummary = useMemo(() => getVendorRequestsSummary(requests), [requests]);
   const grantSummary = useMemo(() => getVendorGrantSummary(grants), [grants]);

@@ -19,7 +19,7 @@ import {
 import { DataTable, type DataTableColumn } from '../../components/dashboard';
 import { Input, Select } from '../../components/forms';
 import { RequestDetailsModal } from '../../components/vendor';
-import { useAuth } from '../../hooks';
+import { useAuth, useBackendSync } from '../../hooks';
 import {
   getMockAssetById,
   getVendorAccessRequests,
@@ -69,9 +69,13 @@ const SORT_OPTIONS: readonly SelectOption[] = [
 export function VendorRequestsPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const syncVersion = useBackendSync();
   const vendorId = currentUser?.id ?? '';
 
-  const allRequests = useMemo(() => getVendorAccessRequests(vendorId), [vendorId]);
+  const allRequests = useMemo(() => {
+    void syncVersion;
+    return getVendorAccessRequests(vendorId);
+  }, [vendorId, syncVersion]);
   const summary = useMemo(() => getVendorRequestsSummary(allRequests), [allRequests]);
 
   const [searchQuery, setSearchQuery] = useState<string>('');

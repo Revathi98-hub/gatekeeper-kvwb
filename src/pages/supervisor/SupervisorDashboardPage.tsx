@@ -17,7 +17,7 @@ import {
   RequiresAttentionSection,
   SupervisorQuickActions,
 } from '../../components/supervisor';
-import { useAuth, useNow } from '../../hooks';
+import { useAuth, useBackendSync, useNow } from '../../hooks';
 import {
   getAllActivePlantGrants,
   getHighRiskRequests,
@@ -36,20 +36,30 @@ export function SupervisorDashboardPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const nowMs = useNow(1000);
+  const syncVersion = useBackendSync();
 
   const supervisorId = currentUser?.id ?? '';
 
-  const stats = useMemo(
-    () => getSupervisorDashboardStats(supervisorId, nowMs),
-    [supervisorId, nowMs],
-  );
-  const eligibleRequests = useMemo(
-    () => getSupervisorEligibleRequests(supervisorId),
-    [supervisorId],
-  );
-  const highRiskRequests = useMemo(() => getHighRiskRequests(), []);
-  const recentActivity = useMemo(() => getRecentApprovalActivity(8), []);
-  const activeGrants = useMemo(() => getAllActivePlantGrants(nowMs), [nowMs]);
+  const stats = useMemo(() => {
+    void syncVersion;
+    return getSupervisorDashboardStats(supervisorId, nowMs);
+  }, [supervisorId, nowMs, syncVersion]);
+  const eligibleRequests = useMemo(() => {
+    void syncVersion;
+    return getSupervisorEligibleRequests(supervisorId);
+  }, [supervisorId, syncVersion]);
+  const highRiskRequests = useMemo(() => {
+    void syncVersion;
+    return getHighRiskRequests();
+  }, [syncVersion]);
+  const recentActivity = useMemo(() => {
+    void syncVersion;
+    return getRecentApprovalActivity(8);
+  }, [syncVersion]);
+  const activeGrants = useMemo(() => {
+    void syncVersion;
+    return getAllActivePlantGrants(nowMs);
+  }, [nowMs, syncVersion]);
 
   const greeting = getTimeBasedGreeting(new Date(nowMs));
   const localClockLabel = formatLocalDateTimeWithDay(new Date(nowMs));

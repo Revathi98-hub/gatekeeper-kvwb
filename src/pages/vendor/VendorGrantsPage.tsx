@@ -24,7 +24,7 @@ import {
 import { DataTable, StatCard, type DataTableColumn } from '../../components/dashboard';
 import { Input, Select } from '../../components/forms';
 import { GrantDetailsModal } from '../../components/vendor';
-import { useAuth, useNow } from '../../hooks';
+import { useAuth, useBackendSync, useNow } from '../../hooks';
 import {
   getVendorGrantSummary,
   getVendorGrants,
@@ -74,12 +74,13 @@ export function VendorGrantsPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const nowMs = useNow(1000);
+  const syncVersion = useBackendSync();
   const vendorId = currentUser?.id ?? '';
 
-  const allGrants = useMemo(
-    () => getVendorGrants(vendorId, nowMs),
-    [vendorId, nowMs],
-  );
+  const allGrants = useMemo(() => {
+    void syncVersion;
+    return getVendorGrants(vendorId, nowMs);
+  }, [vendorId, nowMs, syncVersion]);
   const summary = useMemo(() => getVendorGrantSummary(allGrants), [allGrants]);
 
   const previousStatusesRef = useRef<Map<string, GrantStatus>>(new Map());

@@ -24,6 +24,7 @@ import {
   SecurityInsightsSection,
   SecurityRiskBadge,
 } from '../security';
+import { useBackendSync } from '../../hooks';
 import {
   computeSecurityInsights,
   evaluateSecurityAlerts,
@@ -77,6 +78,7 @@ export function SecurityIntelligenceView({
   backPath,
 }: SecurityIntelligenceViewProps) {
   const navigate = useNavigate();
+  const syncVersion = useBackendSync();
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,8 +89,9 @@ export function SecurityIntelligenceView({
 
   const allAlerts = useMemo(() => {
     void refreshKey;
+    void syncVersion;
     return evaluateSecurityAlerts();
-  }, [refreshKey]);
+  }, [refreshKey, syncVersion]);
 
   const insights = useMemo(() => computeSecurityInsights(allAlerts), [allAlerts]);
 

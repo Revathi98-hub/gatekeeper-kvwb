@@ -22,7 +22,7 @@ import {
 import { DataTable, StatCard, type DataTableColumn } from '../dashboard';
 import { Input, Select } from '../forms';
 import { SupervisorGrantReviewModal } from '../supervisor';
-import { useAuth, useNow } from '../../hooks';
+import { useAuth, useBackendSync, useNow } from '../../hooks';
 import {
   getAllPlantGrants,
   getVendorGrantSummary,
@@ -85,6 +85,7 @@ export function GrantManagementView({
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const nowMs = useNow(1000);
+  const syncVersion = useBackendSync();
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,7 +94,10 @@ export function GrantManagementView({
   const [assetFilter, setAssetFilter] = useState<string>('all');
   const [selectedGrantId, setSelectedGrantId] = useState<string | null>(null);
 
-  const assets = useMemo(() => listMockAssets(), []);
+  const assets = useMemo(() => {
+    void syncVersion;
+    return listMockAssets();
+  }, [syncVersion]);
   const assetOptions = useMemo<SelectOption[]>(
     () => [
       { value: 'all', label: 'All Assets' },
@@ -107,8 +111,9 @@ export function GrantManagementView({
 
   const allGrants = useMemo(() => {
     void refreshKey;
+    void syncVersion;
     return getAllPlantGrants(nowMs);
-  }, [nowMs, refreshKey]);
+  }, [nowMs, refreshKey, syncVersion]);
 
   const summary = useMemo(() => getVendorGrantSummary(allGrants), [allGrants]);
   const canRevokeRole = hasPermission(currentUser?.role, 'grant:revoke');

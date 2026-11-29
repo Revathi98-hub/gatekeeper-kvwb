@@ -21,7 +21,7 @@ import {
   RequestReviewModal,
   RequestSubmittedPanel,
 } from '../../components/vendor';
-import { useAuth, useToast } from '../../hooks';
+import { useAuth, useBackendSync, useToast } from '../../hooks';
 import {
   getVendorActiveGrantForAsset,
   listMockAssets,
@@ -49,8 +49,12 @@ export function VendorNewRequestPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { showToast } = useToast();
+  const syncVersion = useBackendSync();
 
-  const assets = useMemo(() => listMockAssets(), []);
+  const assets = useMemo(() => {
+    void syncVersion;
+    return listMockAssets();
+  }, [syncVersion]);
   const timezoneLabel = useMemo(() => getLocalTimezoneLabel(), []);
 
   const [selectedAssetId, setSelectedAssetId] = useState<string>('');
@@ -78,9 +82,10 @@ export function VendorNewRequestPage() {
   );
 
   const activeDuplicateGrant = useMemo(() => {
+    void syncVersion;
     if (!currentUser || !selectedAssetId) return undefined;
     return getVendorActiveGrantForAsset(currentUser.id, selectedAssetId);
-  }, [currentUser, selectedAssetId]);
+  }, [currentUser, selectedAssetId, syncVersion]);
 
   const minStartValue = formatLocalDateTimeInputValue(new Date());
 
@@ -115,6 +120,7 @@ export function VendorNewRequestPage() {
         durationMinutes,
       },
       Date.now(),
+      assets,
     );
 
     if (!validation.valid) {

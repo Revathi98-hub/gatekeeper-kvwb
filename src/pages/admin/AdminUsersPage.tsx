@@ -19,7 +19,7 @@ import {
 import { DataTable, type DataTableColumn } from '../../components/dashboard';
 import { Input, Select } from '../../components/forms';
 import { ConfirmationDialog, Modal } from '../../components/modals';
-import { useAuth, useToast } from '../../hooks';
+import { useAuth, useBackendSync, useToast } from '../../hooks';
 import { listMockUsers, toggleUserAccountStatus } from '../../services';
 import type { SelectOption, User, UserRole } from '../../types';
 import { ROUTES, cn, getRoleLabel } from '../../utils';
@@ -50,6 +50,7 @@ export function AdminUsersPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { showToast } = useToast();
+  const syncVersion = useBackendSync();
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,8 +63,9 @@ export function AdminUsersPage() {
 
   const allUsers = useMemo(() => {
     void refreshKey;
+    void syncVersion;
     return listMockUsers();
-  }, [refreshKey]);
+  }, [refreshKey, syncVersion]);
 
   const summary = useMemo(
     () => ({

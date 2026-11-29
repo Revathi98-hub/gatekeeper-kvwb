@@ -21,7 +21,7 @@ import {
 import { DataTable, StatCard, type DataTableColumn } from '../../components/dashboard';
 import { Input, Select } from '../../components/forms';
 import { SupervisorRequestReviewModal } from '../../components/supervisor';
-import { useAuth } from '../../hooks';
+import { useAuth, useBackendSync } from '../../hooks';
 import {
   getAllSupervisorRequests,
   getMockAssetById,
@@ -147,6 +147,7 @@ function getApprovalProgressMeta(request: AccessRequest): {
 export function SupervisorApprovalsPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const syncVersion = useBackendSync();
   const supervisorId = currentUser?.id ?? '';
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -157,7 +158,10 @@ export function SupervisorApprovalsPage() {
   const [stageFilter, setStageFilter] = useState<StageFilter>('all');
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
 
-  const assets = useMemo(() => listMockAssets(), []);
+  const assets = useMemo(() => {
+    void syncVersion;
+    return listMockAssets();
+  }, [syncVersion]);
   const assetOptions = useMemo<SelectOption[]>(
     () => [
       { value: 'all', label: 'All Assets' },
@@ -171,8 +175,9 @@ export function SupervisorApprovalsPage() {
 
   const allRequests = useMemo(() => {
     void refreshKey;
+    void syncVersion;
     return getAllSupervisorRequests();
-  }, [refreshKey]);
+  }, [refreshKey, syncVersion]);
 
   const summary = useMemo(() => {
     const pendingRequests = allRequests.filter((r) => isRequestPending(r.status)).length;

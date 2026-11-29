@@ -17,7 +17,7 @@ import {
 import { DataTable, type DataTableColumn } from '../../components/dashboard';
 import { Select } from '../../components/forms';
 import { Modal } from '../../components/modals';
-import { useAuth, useNow, useToast } from '../../hooks';
+import { useAuth, useBackendSync, useNow, useToast } from '../../hooks';
 import {
   getAllPlantGrants,
   getAllSupervisorRequests,
@@ -48,6 +48,7 @@ export function AdminAssetsPage() {
   const { currentUser } = useAuth();
   const { showToast } = useToast();
   const nowMs = useNow(15000);
+  const syncVersion = useBackendSync();
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedAsset, setSelectedAsset] = useState<EnrichedAssetRow | null>(null);
@@ -56,6 +57,7 @@ export function AdminAssetsPage() {
 
   const enrichedAssets = useMemo<EnrichedAssetRow[]>(() => {
     void refreshKey;
+    void syncVersion;
     const assets = listMockAssets();
     const requests = getAllSupervisorRequests();
     const grants = getAllPlantGrants(nowMs);
@@ -70,7 +72,7 @@ export function AdminAssetsPage() {
         (r) => r.assetId === asset.id && isRequestPending(r.status),
       ).length,
     }));
-  }, [nowMs, refreshKey]);
+  }, [nowMs, refreshKey, syncVersion]);
 
   const handleOpenAsset = (asset: EnrichedAssetRow) => {
     setSelectedAsset(asset);

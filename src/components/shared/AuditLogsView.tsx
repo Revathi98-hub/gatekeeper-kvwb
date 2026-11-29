@@ -21,6 +21,7 @@ import {
 import { DataTable, StatCard, type DataTableColumn } from '../dashboard';
 import { DateTimeInput, Input, Select } from '../forms';
 import { Modal } from '../modals';
+import { useBackendSync } from '../../hooks';
 import { getAuditLogEntries } from '../../services';
 import type { AuditLogEntry, BreadcrumbItem, SelectOption } from '../../types';
 import { cn, formatDateTime } from '../../utils';
@@ -129,6 +130,7 @@ export function AuditLogsView({
   backPath,
 }: AuditLogsViewProps) {
   const navigate = useNavigate();
+  const syncVersion = useBackendSync();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -140,7 +142,10 @@ export function AuditLogsView({
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
   const [selectedEvent, setSelectedEvent] = useState<AuditLogEntry | null>(null);
 
-  const allEvents = useMemo(() => getAuditLogEntries(), []);
+  const allEvents = useMemo(() => {
+    void syncVersion;
+    return getAuditLogEntries();
+  }, [syncVersion]);
 
   const summary = useMemo(() => {
     const nowMs = Date.now();

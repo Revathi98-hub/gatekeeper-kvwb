@@ -16,7 +16,7 @@ import {
   QuickActionsSection,
   RecentRequestsSection,
 } from '../../components/vendor';
-import { useAuth, useNow } from '../../hooks';
+import { useAuth, useBackendSync, useNow } from '../../hooks';
 import {
   getVendorAccessRequests,
   getVendorDashboardStats,
@@ -28,11 +28,18 @@ export function VendorDashboardPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const nowMs = useNow(15000);
+  const syncVersion = useBackendSync();
 
   const vendorId = currentUser?.id ?? '';
 
-  const requests = useMemo(() => getVendorAccessRequests(vendorId), [vendorId]);
-  const grants = useMemo(() => getVendorGrants(vendorId, nowMs), [vendorId, nowMs]);
+  const requests = useMemo(() => {
+    void syncVersion;
+    return getVendorAccessRequests(vendorId);
+  }, [vendorId, syncVersion]);
+  const grants = useMemo(() => {
+    void syncVersion;
+    return getVendorGrants(vendorId, nowMs);
+  }, [vendorId, nowMs, syncVersion]);
   const stats = useMemo(
     () => getVendorDashboardStats(requests, grants),
     [requests, grants],

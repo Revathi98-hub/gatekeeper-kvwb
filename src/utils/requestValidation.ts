@@ -1,4 +1,3 @@
-import { MOCK_ASSETS } from '../data/assets';
 import type { CreateAccessRequestInput, IndustrialAsset, SelectOption } from '../types';
 
 export const REASON_MIN_LENGTH = 20;
@@ -89,11 +88,12 @@ export function calculateEndTimeDate(
 export function validateAccessRequestInput(
   input: CreateAccessRequestInput,
   nowMs: number = Date.now(),
+  assets: readonly IndustrialAsset[] = [],
 ): RequestValidationResult {
   const errors: RequestFieldErrors = {};
   const trimmedPurpose = input.purpose.trim();
 
-  const matchedAsset = MOCK_ASSETS.find((asset) => asset.id === input.assetId);
+  const matchedAsset = assets.find((asset) => asset.id === input.assetId);
   if (!input.assetId || !matchedAsset) {
     errors.assetId = 'Select exactly one plant asset for this access request.';
   }

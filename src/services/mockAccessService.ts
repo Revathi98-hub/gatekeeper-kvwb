@@ -20,7 +20,7 @@ import {
   mapAccessGrantRow,
   mapAccessRequestRow,
 } from './backendStore';
-import { getMockAssetById } from './mockRegistryService';
+import { getMockAssetById, listMockAssets } from './mockRegistryService';
 
 export interface VendorDashboardStats {
   totalRequests: number;
@@ -165,19 +165,21 @@ export function getVendorGrants(
   nowMs: number = Date.now(),
 ): EnrichedAccessGrant[] {
   const allRequests = getAllCombinedRequests();
+  const assets = listMockAssets();
   return getAllCombinedGrants()
     .filter(
       (grant) => grant.vendorId === vendorId && hasValidApprovalsForGrant(grant, allRequests),
     )
-    .map((grant) => enrichGrantWithAsset(grant, nowMs))
+    .map((grant) => enrichGrantWithAsset(grant, nowMs, assets))
     .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
 }
 
 export function getAllPlantGrants(nowMs: number = Date.now()): EnrichedAccessGrant[] {
   const allRequests = getAllCombinedRequests();
+  const assets = listMockAssets();
   return getAllCombinedGrants()
     .filter((grant) => hasValidApprovalsForGrant(grant, allRequests))
-    .map((grant) => enrichGrantWithAsset(grant, nowMs))
+    .map((grant) => enrichGrantWithAsset(grant, nowMs, assets))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
@@ -186,6 +188,7 @@ export function getSupervisorGrantById(
   nowMs: number = Date.now(),
 ): { grant?: EnrichedAccessGrant; linkedRequest?: AccessRequest } {
   const allRequests = getAllCombinedRequests();
+  const assets = listMockAssets();
   const matched = getAllCombinedGrants().find(
     (grant) =>
       grant.id.toLowerCase() === grantId.trim().toLowerCase() &&
@@ -194,7 +197,7 @@ export function getSupervisorGrantById(
   if (!matched) return {};
   const linkedRequest = allRequests.find((req) => req.id === matched.requestId);
   return {
-    grant: enrichGrantWithAsset(matched, nowMs),
+    grant: enrichGrantWithAsset(matched, nowMs, assets),
     linkedRequest,
   };
 }
@@ -232,7 +235,7 @@ export function getVendorGrantById(
   return {
     found: true,
     authorized: true,
-    grant: enrichGrantWithAsset(matched, nowMs),
+    grant: enrichGrantWithAsset(matched, nowMs, listMockAssets()),
     linkedRequest,
   };
 }
@@ -448,7 +451,7 @@ export async function submitAccessRequest(
     };
   }
 
-  const validation = validateAccessRequestInput(input, Date.now());
+  const validation = validateAccessRequestInput(input, Date.now(), listMockAssets());
   if (!validation.valid || !validation.asset || !validation.startIso || !validation.endIso) {
     const firstError =
       Object.values(validation.errors).find(Boolean) ?? 'Access request failed R1 validation.';
@@ -540,7 +543,7 @@ export async function approveAccessRequest(
   return {
     success: true,
     request: payload.request ? mapAccessRequestRow(payload.request) : undefined,
-    grant: mappedGrant ? enrichGrantWithAsset(mappedGrant, Date.now()) : undefined,
+    grant: mappedGrant ? enrichGrantWithAsset(mappedGrant, Date.now(), listMockAssets()) : undefined,
     grantCreated: Boolean(payload.grantCreated),
   };
 }
@@ -613,6 +616,6 @@ export async function revokeAccessGrant(
   const mappedGrant = payload.grant ? mapAccessGrantRow(payload.grant) : undefined;
   return {
     success: true,
-    grant: mappedGrant ? enrichGrantWithAsset(mappedGrant, Date.now()) : undefined,
+    grant: mappedGrant ? enrichGrantWithAsset(mappedGrant, Date.now(), listMockAssets()) : undefined,
   };
 }

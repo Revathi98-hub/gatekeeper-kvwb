@@ -1,4 +1,3 @@
-import { MOCK_ASSETS } from '../data/assets';
 import type {
   AccessGrant,
   AccessRequest,
@@ -6,6 +5,7 @@ import type {
   AssetRiskLevel,
   EnrichedAccessGrant,
   GrantStatus,
+  IndustrialAsset,
 } from '../types';
 import { formatCountdownMs } from './formatters';
 
@@ -96,8 +96,9 @@ export function computeRemainingGrantTime(
 export function enrichGrantWithAsset(
   grant: AccessGrant,
   nowMs: number = Date.now(),
+  assets: readonly IndustrialAsset[] = [],
 ): EnrichedAccessGrant {
-  const asset = MOCK_ASSETS.find((item) => item.id === grant.assetId);
+  const asset = assets.find((item) => item.id === grant.assetId);
   const computedStatus = computeGrantStatus(grant, nowMs);
 
   return {

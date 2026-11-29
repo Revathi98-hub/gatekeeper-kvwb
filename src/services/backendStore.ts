@@ -1,5 +1,4 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { MOCK_ASSETS, MOCK_USERS } from '../data';
 import { supabase } from '../lib/supabase';
 import type {
   AccessGrant,
@@ -219,9 +218,9 @@ export function mapAuditLogRow(row: AuditLogRow): AuditLogEntry {
 
 let snapshot: BackendSnapshot = {
   version: 0,
-  demoIdentities: [...MOCK_USERS],
-  users: [...MOCK_USERS],
-  assets: [...MOCK_ASSETS],
+  demoIdentities: [],
+  users: [],
+  assets: [],
   requests: [],
   grants: [],
   auditLogs: [],
@@ -352,8 +351,8 @@ export async function hydrateAuthenticatedData(
 
       snapshot = {
         ...snapshot,
-        users: users.length > 0 ? users : snapshot.users,
-        assets: assets.length > 0 ? assets : snapshot.assets,
+        users,
+        assets,
         requests,
         grants,
         auditLogs,
