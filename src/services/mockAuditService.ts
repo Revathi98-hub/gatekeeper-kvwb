@@ -4,6 +4,7 @@ import {
   appendLocalAuditEntry,
   getBackendSnapshot,
   mapAuditLogRow,
+  replaceLocalAuditEntry,
 } from './backendStore';
 
 export type RecordAuditEventInput = Omit<AuditLogEntry, 'id' | 'timestamp'> & {
@@ -88,7 +89,7 @@ export function recordAuditEvent(input: RecordAuditEventInput): AuditLogEntry {
 
       if (!error && data && typeof data === 'object' && 'entry' in data && data.entry) {
         const persisted = mapAuditLogRow(data.entry as Parameters<typeof mapAuditLogRow>[0]);
-        appendLocalAuditEntry(persisted);
+        replaceLocalAuditEntry(optimisticEntry.id, persisted);
       }
     } catch {
       // Non-fatal client telemetry fallback.

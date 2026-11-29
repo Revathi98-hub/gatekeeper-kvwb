@@ -16,7 +16,7 @@ export function BrandLogo({
   const isDarkSurface = variant === 'dark';
 
   return (
-    <div className={cn('inline-flex items-center gap-3 select-none', className)}>
+    <div className={cn('flex min-w-0 items-center gap-2.5 select-none', className)}>
       <div
         className={cn(
           'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
@@ -59,11 +59,11 @@ export function BrandLogo({
       </div>
 
       {!compact && (
-        <div className="flex min-w-0 flex-col">
-          <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span
               className={cn(
-                'text-sm font-bold tracking-[0.14em]',
+                'truncate text-[13px] font-bold tracking-[0.11em]',
                 isDarkSurface ? 'text-white' : 'text-navy-900',
               )}
             >
@@ -71,7 +71,7 @@ export function BrandLogo({
             </span>
             <span
               className={cn(
-                'rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider',
+                'shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider',
                 isDarkSurface
                   ? 'bg-cyan-500/15 text-cyan-300 ring-1 ring-inset ring-cyan-400/25'
                   : 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200',
@@ -83,7 +83,7 @@ export function BrandLogo({
           {showTagline ? (
             <span
               className={cn(
-                'mt-0.5 truncate text-xs',
+                'mt-0.5 text-xs leading-snug',
                 isDarkSurface ? 'text-slate-300' : 'text-slate-500',
               )}
             >
@@ -92,7 +92,7 @@ export function BrandLogo({
           ) : (
             <span
               className={cn(
-                'truncate text-[11px] font-medium',
+                'mt-0.5 text-[10.5px] font-medium leading-[1.25]',
                 isDarkSurface ? 'text-slate-400' : 'text-slate-500',
               )}
             >

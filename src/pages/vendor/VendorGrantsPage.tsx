@@ -9,7 +9,6 @@ import {
   KeyRound,
   Plus,
   RotateCcw,
-  Search,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
@@ -21,9 +20,15 @@ import {
   SecondaryButton,
   StatusBadge,
 } from '../../components/common';
-import { DataTable, StatCard, type DataTableColumn } from '../../components/dashboard';
-import { Input, Select } from '../../components/forms';
-import { GrantDetailsModal } from '../../components/vendor';
+import { StatCard } from '../../components/dashboard';
+import {
+  ActiveUpcomingGrantsSection,
+  GrantDetailsModal,
+  MobileGrantCard,
+  VendorCompactTable,
+  VendorFilterToolbar,
+  type VendorCompactColumn,
+} from '../../components/vendor';
 import { useAuth, useBackendSync, useNow } from '../../hooks';
 import {
   getVendorGrantSummary,
@@ -52,8 +57,8 @@ const STATUS_FILTER_OPTIONS: readonly SelectOption[] = [
 
 const RISK_FILTER_OPTIONS: readonly SelectOption[] = [
   { value: 'all', label: 'All Risks' },
-  { value: 'medium', label: 'Medium Risk' },
   { value: 'high', label: 'High Risk' },
+  { value: 'medium', label: 'Medium Risk' },
 ];
 
 const SORT_OPTIONS: readonly SelectOption[] = [
@@ -81,6 +86,7 @@ export function VendorGrantsPage() {
     void syncVersion;
     return getVendorGrants(vendorId, nowMs);
   }, [vendorId, nowMs, syncVersion]);
+
   const summary = useMemo(() => getVendorGrantSummary(allGrants), [allGrants]);
 
   const previousStatusesRef = useRef<Map<string, GrantStatus>>(new Map());
@@ -136,6 +142,7 @@ export function VendorGrantsPage() {
       if (query) {
         const matchesQuery =
           grant.id.toLowerCase().includes(query) ||
+          grant.assetId.toLowerCase().includes(query) ||
           grant.assetCode.toLowerCase().includes(query) ||
           grant.assetName.toLowerCase().includes(query) ||
           grant.requestId.toLowerCase().includes(query);
@@ -165,16 +172,20 @@ export function VendorGrantsPage() {
     });
   }, [allGrants, searchQuery, statusFilter, riskFilter, sortBy]);
 
-  const columns = useMemo<DataTableColumn<EnrichedAccessGrant>[]>(
+  const columns = useMemo<VendorCompactColumn<EnrichedAccessGrant>[]>(
     () => [
       {
         key: 'id',
         header: 'Grant ID',
         render: (row) => (
-          <div className="space-y-0.5">
-            <span className="font-mono text-xs font-semibold text-slate-900">{row.id}</span>
-            <p className="font-mono text-[11px] text-slate-400">{row.requestId}</p>
-          </div>
+          <span className="font-mono text-xs font-semibold text-slate-900">{row.id}</span>
+        ),
+      },
+      {
+        key: 'requestId',
+        header: 'Request ID',
+        render: (row) => (
+          <span className="font-mono text-xs text-slate-500">{row.requestId}</span>
         ),
       },
       {
@@ -200,7 +211,9 @@ export function VendorGrantsPage() {
         key: 'start',
         header: 'Access Start',
         render: (row) => (
-          <span className="font-mono text-xs text-slate-600">{formatDateTime(row.startsAt)}</span>
+          <span className="font-mono text-xs text-slate-600">
+            {formatDateTime(row.startsAt)}
+          </span>
         ),
       },
       {
@@ -252,15 +265,11 @@ export function VendorGrantsPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="Vendor Portal"
         title="My Access Grants"
-        description="Monitor your approved temporary access to plant assets, track active sessions and review access expiry."
-        breadcrumbs={[
-          { label: 'Overview', href: ROUTES.VENDOR.DASHBOARD },
-          { label: 'My Grants' },
-        ]}
+        description="Monitor your approved temporary access to plant assets, track active sessions, and review access expiry."
         actions={
           <>
             <SecondaryButton
@@ -281,132 +290,130 @@ export function VendorGrantsPage() {
         }
       />
 
-      {/* Four Dynamic Summary Cards */}
+      {/* Four Compact Grant Statistics Cards (revoked excluded from active counts) */}
       <section
         aria-label="Grant summary metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-3.5 min-[420px]:grid-cols-2 xl:grid-cols-4"
       >
         <StatCard
           label="Total Grants"
           value={summary.total}
           sublabel="All approved grants issued to your account"
           tone="cyan"
-          icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
+          className="h-full p-4"
+          icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
         />
         <StatCard
           label="Active Grants"
           value={summary.active}
           sublabel="Currently open maintenance windows"
           tone="green"
-          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+          className="h-full p-4"
+          icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
         />
         <StatCard
           label="Scheduled Grants"
           value={summary.scheduled}
           sublabel="Approved future maintenance windows"
           tone="cyan"
-          icon={<CalendarClock className="h-5 w-5" aria-hidden="true" />}
+          className="h-full p-4"
+          icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
         />
         <StatCard
           label="Expired Grants"
           value={summary.expired}
           sublabel="Completed windows past expiry time"
           tone="default"
-          icon={<History className="h-5 w-5" aria-hidden="true" />}
+          className="h-full p-4"
+          icon={<History className="h-4 w-4" aria-hidden="true" />}
         />
       </section>
 
-      {/* Separate Revoked Grants Indicator (never counted as active) */}
+      {/* Compact Revoked Grants Notification Strip */}
       {summary.revoked > 0 && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-900"
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
             <span className="font-semibold">
-              Revoked Grants: {summary.revoked}
-            </span>
-            <span className="text-red-800">
-              Terminated early by plant operations and excluded from active access counts.
+              {summary.revoked} {summary.revoked === 1 ? 'grant' : 'grants'} revoked by plant
+              operations.
             </span>
           </div>
-          <SecondaryButton
-            size="sm"
-            variant="danger"
-            onClick={() => setStatusFilter('revoked')}
-          >
-            View Revoked
-          </SecondaryButton>
-        </div>
-      )}
-
-      {/* Search & Filter Toolbar */}
-      <section aria-label="Search and filter grants" className="gk-card p-4 space-y-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <Input
-              label="Search grants"
-              placeholder="Search Grant ID, Asset ID, asset name, or Request ID..."
-              value={searchQuery}
-              leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
-              onChange={(event) => setSearchQuery(event.target.value)}
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <Select
-              label="Status"
-              options={STATUS_FILTER_OPTIONS}
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as GrantStatusFilter)}
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <Select
-              label="Risk Level"
-              options={RISK_FILTER_OPTIONS}
-              value={riskFilter}
-              onChange={(event) => setRiskFilter(event.target.value as RiskFilterValue)}
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <Select
-              label="Sort By"
-              options={SORT_OPTIONS}
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as GrantSortOption)}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
-          <p className="font-medium text-slate-600">
-            Showing <span className="font-semibold text-slate-900">{filteredGrants.length}</span> of{' '}
-            <span className="font-semibold text-slate-900">{allGrants.length}</span>{' '}
-            {allGrants.length === 1 ? 'grant' : 'grants'}
-          </p>
-
-          {hasActiveFilters && (
+          {statusFilter === 'revoked' ? (
             <SecondaryButton
               size="sm"
-              variant="ghost"
-              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-              onClick={handleClearFilters}
+              variant="outline"
+              onClick={() => setStatusFilter('all')}
             >
-              Clear Filters
+              Show All Grants
+            </SecondaryButton>
+          ) : (
+            <SecondaryButton
+              size="sm"
+              variant="danger"
+              onClick={() => setStatusFilter('revoked')}
+            >
+              View Revoked
             </SecondaryButton>
           )}
         </div>
-      </section>
+      )}
+
+      {/* Active & Upcoming Access Highlight */}
+      <ActiveUpcomingGrantsSection
+        grants={allGrants}
+        nowMs={nowMs}
+        onInspectGrant={setSelectedGrantId}
+      />
+
+      {/* Shared Search & Filter Toolbar */}
+      <VendorFilterToolbar
+        ariaLabel="Search and filter grants"
+        searchLabel="Search grants"
+        searchPlaceholder="Grant ID, Request ID, Asset ID, or asset name..."
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        filters={[
+          {
+            key: 'status',
+            label: 'Status',
+            options: STATUS_FILTER_OPTIONS,
+            value: statusFilter,
+            onChange: (value) => setStatusFilter(value as GrantStatusFilter),
+            colSpanClassName: 'md:col-span-3',
+          },
+          {
+            key: 'risk',
+            label: 'Risk Level',
+            options: RISK_FILTER_OPTIONS,
+            value: riskFilter,
+            onChange: (value) => setRiskFilter(value as RiskFilterValue),
+            colSpanClassName: 'md:col-span-2',
+          },
+          {
+            key: 'sort',
+            label: 'Sort By',
+            options: SORT_OPTIONS,
+            value: sortBy,
+            onChange: (value) => setSortBy(value as GrantSortOption),
+            colSpanClassName: 'md:col-span-2',
+          },
+        ]}
+        shownCount={filteredGrants.length}
+        totalCount={allGrants.length}
+        itemNoun="grant"
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={handleClearFilters}
+      />
 
       {/* Grant List / Empty States */}
       {allGrants.length === 0 ? (
         <EmptyState
           icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
-          title="No approved access grants yet"
+          title="No access grants available."
           description="Approved access grants appear here only after all required supervisor approvals are completed."
           action={
             <PrimaryButton
@@ -421,7 +428,7 @@ export function VendorGrantsPage() {
       ) : filteredGrants.length === 0 ? (
         <EmptyState
           icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
-          title="No grants match your filters"
+          title="No records match your selected filters."
           description="Adjust or clear your search query, status filter, or risk filter to inspect your grants."
           action={
             <SecondaryButton
@@ -435,78 +442,21 @@ export function VendorGrantsPage() {
         />
       ) : (
         <>
-          {/* Desktop & Tablet Responsive Table */}
           <div className="hidden md:block">
-            <DataTable
+            <VendorCompactTable
               columns={columns}
               data={filteredGrants}
               keyExtractor={(row) => row.id}
             />
           </div>
 
-          {/* Mobile Stacked Cards */}
           <div className="space-y-3 md:hidden">
             {filteredGrants.map((grant) => (
-              <article key={grant.id} className="gk-card p-4 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-slate-900">{grant.id}</span>
-                      <span className="font-mono text-[11px] text-slate-400">
-                        {grant.requestId}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-navy-900 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-300">
-                        {grant.assetCode}
-                      </span>
-                      <span className="text-sm font-semibold text-slate-900">
-                        {grant.assetName}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <RiskBadge level={grant.riskLevel} />
-                    <StatusBadge status={grant.computedStatus} />
-                  </div>
-                </div>
-
-                <dl className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 text-xs">
-                  <div>
-                    <dt className="text-slate-500">Access Start</dt>
-                    <dd className="font-mono text-slate-800">{formatDateTime(grant.startsAt)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Access End</dt>
-                    <dd className="font-mono text-slate-800">{formatDateTime(grant.expiresAt)}</dd>
-                  </div>
-                  <div className="col-span-2">
-                    <dt className="text-slate-500">Remaining Time</dt>
-                    <dd className="mt-1">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold',
-                          REMAINING_BADGE_CLASSES[grant.computedStatus],
-                        )}
-                      >
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        <span>{grant.remainingLabel}</span>
-                      </span>
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="pt-1">
-                  <SecondaryButton
-                    size="sm"
-                    fullWidth
-                    leftIcon={<Eye className="h-3.5 w-3.5" />}
-                    onClick={() => setSelectedGrantId(grant.id)}
-                  >
-                    View Details
-                  </SecondaryButton>
-                </div>
-              </article>
+              <MobileGrantCard
+                key={grant.id}
+                grant={grant}
+                onViewDetails={setSelectedGrantId}
+              />
             ))}
           </div>
         </>

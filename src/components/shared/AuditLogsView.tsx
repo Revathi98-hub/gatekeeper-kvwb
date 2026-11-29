@@ -404,10 +404,9 @@ export function AuditLogsView({
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
         <p>
           <span className="font-semibold text-slate-800">Audit Storage Notice:</span> Events shown
-          below are demo records stored in browser{' '}
-          <span className="font-mono">localStorage</span> via{' '}
-          <span className="font-mono">mockAuditService</span>, not tamper-proof production
-          storage.
+          below are persisted in the Supabase PostgreSQL{' '}
+          <span className="font-mono">audit_logs</span> table and synchronized in real time across
+          sessions.
         </p>
       </div>
 

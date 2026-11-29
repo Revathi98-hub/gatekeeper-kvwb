@@ -460,3 +460,15 @@ export function appendLocalAuditEntry(entry: AuditLogEntry): void {
   };
   emitChange();
 }
+
+export function replaceLocalAuditEntry(tempId: string, persisted: AuditLogEntry): void {
+  const withoutTemp = snapshot.auditLogs.filter((item) => item.id !== tempId);
+  const nextAuditLogs = withoutTemp.some((item) => item.id === persisted.id)
+    ? withoutTemp
+    : [persisted, ...withoutTemp];
+  snapshot = {
+    ...snapshot,
+    auditLogs: nextAuditLogs,
+  };
+  emitChange();
+}

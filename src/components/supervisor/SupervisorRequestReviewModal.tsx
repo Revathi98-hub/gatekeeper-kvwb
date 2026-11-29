@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
-import { useAuth, useToast } from '../../hooks';
+import { useAuth, useBackendSync, useToast } from '../../hooks';
 import {
   approveAccessRequest,
   getSupervisorRequestById,
@@ -27,6 +27,7 @@ export function SupervisorRequestReviewModal({
 }: SupervisorRequestReviewModalProps) {
   const { currentUser } = useAuth();
   const { showToast } = useToast();
+  const syncVersion = useBackendSync();
 
   const [step, setStep] = useState<DecisionStep>('details');
   const [approvalNote, setApprovalNote] = useState<string>('');
@@ -44,10 +45,10 @@ export function SupervisorRequestReviewModal({
     setIsProcessing(false);
   }, [requestId]);
 
-  const request = useMemo(
-    () => (requestId ? getSupervisorRequestById(requestId) : undefined),
-    [requestId],
-  );
+  const request = useMemo(() => {
+    void syncVersion;
+    return requestId ? getSupervisorRequestById(requestId) : undefined;
+  }, [requestId, syncVersion]);
 
   if (!requestId || !request) return null;
 

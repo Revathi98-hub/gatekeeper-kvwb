@@ -177,8 +177,10 @@ export interface ActiveNavMatch {
 }
 
 export function findNavMatchByPath(pathname: string): ActiveNavMatch | null {
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+
   for (const section of NAVIGATION_SECTIONS) {
-    const matched = section.items.find((item) => item.path === pathname);
+    const matched = section.items.find((item) => item.path === normalizedPath);
     if (matched) {
       return {
         sectionTitle: section.title,
@@ -187,7 +189,10 @@ export function findNavMatchByPath(pathname: string): ActiveNavMatch | null {
     }
   }
 
-  if (pathname.startsWith(`${ROUTES.VENDOR.REQUESTS}/`) && pathname !== ROUTES.VENDOR.NEW_REQUEST) {
+  if (
+    normalizedPath.startsWith(`${ROUTES.VENDOR.REQUESTS}/`) &&
+    normalizedPath !== ROUTES.VENDOR.NEW_REQUEST
+  ) {
     const requestsItem = NAVIGATION_SECTIONS[0]?.items.find(
       (item) => item.path === ROUTES.VENDOR.REQUESTS,
     );
@@ -199,7 +204,7 @@ export function findNavMatchByPath(pathname: string): ActiveNavMatch | null {
     }
   }
 
-  if (pathname.startsWith(`${ROUTES.VENDOR.GRANTS}/`)) {
+  if (normalizedPath.startsWith(`${ROUTES.VENDOR.GRANTS}/`)) {
     const grantsItem = NAVIGATION_SECTIONS[0]?.items.find(
       (item) => item.path === ROUTES.VENDOR.GRANTS,
     );

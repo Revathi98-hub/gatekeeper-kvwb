@@ -8,7 +8,7 @@ import {
   SecondaryButton,
 } from '../../components/common';
 import { RequestDetailsContent } from '../../components/vendor';
-import { useAuth } from '../../hooks';
+import { useAuth, useBackendSync } from '../../hooks';
 import { getVendorRequestById, recordAuditEvent } from '../../services';
 import { ROUTES } from '../../utils';
 
@@ -16,13 +16,15 @@ export function VendorRequestDetailPage() {
   const navigate = useNavigate();
   const { requestId = '' } = useParams<{ requestId: string }>();
   const { currentUser } = useAuth();
+  const syncVersion = useBackendSync();
 
   const lookup = useMemo(() => {
+    void syncVersion;
     if (!currentUser) {
       return { found: false, authorized: false };
     }
     return getVendorRequestById(requestId, currentUser.id);
-  }, [requestId, currentUser]);
+  }, [requestId, currentUser, syncVersion]);
 
   useEffect(() => {
     if (currentUser && lookup.found && !lookup.authorized) {
@@ -53,11 +55,6 @@ export function VendorRequestDetailPage() {
             ? 'Review complete submission details, supervisor approval progress, and lifecycle timeline.'
             : 'Request ownership and availability check.'
         }
-        breadcrumbs={[
-          { label: 'Overview', href: ROUTES.VENDOR.DASHBOARD },
-          { label: 'My Requests', href: ROUTES.VENDOR.REQUESTS },
-          { label: authorizedRequest ? authorizedRequest.id : 'Unavailable' },
-        ]}
         actions={
           <>
             <SecondaryButton

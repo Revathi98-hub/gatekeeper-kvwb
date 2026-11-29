@@ -1,25 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  AlertOctagon,
-  ArrowLeft,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  Globe,
-  ShieldAlert,
-  UserCheck,
-} from 'lucide-react';
+import { AlertOctagon, ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react';
 import {
   PageHeader,
   PrimaryButton,
   SecondaryButton,
 } from '../../components/common';
-import { DateTimeInput, Select, Textarea } from '../../components/forms';
 import {
-  AssetSelectorGrid,
+  AccessReasonField,
+  AccessScheduleFields,
+  AssetSelectionGrid,
   RequestReviewModal,
   RequestSubmittedPanel,
+  VendorProfileStrip,
 } from '../../components/vendor';
 import { useAuth, useBackendSync, useToast } from '../../hooks';
 import {
@@ -30,17 +23,12 @@ import {
 } from '../../services';
 import type { AccessRequest } from '../../types';
 import {
-  DURATION_OPTIONS,
-  REASON_MAX_LENGTH,
-  REASON_MIN_LENGTH,
   ROUTES,
   calculateEndTimeDate,
-  cn,
   formatDateTime,
   formatLocalDateTimeInputValue,
   getDefaultStartInputValue,
   getLocalTimezoneLabel,
-  getRoleLabel,
   validateAccessRequestInput,
   type RequestFieldErrors,
 } from '../../utils';
@@ -239,23 +227,24 @@ export function VendorNewRequestPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Vendor Portal · Rule R1"
-        title="Request Temporary Plant Access"
-        description="Submit a controlled access request for a specific plant asset. Your request will be reviewed by the plant supervisor."
-        breadcrumbs={[
-          { label: 'Overview', href: ROUTES.VENDOR.DASHBOARD },
-          { label: 'Request Access' },
-        ]}
+        title="Request Temporary Access"
+        description="Submit a time-limited access request for a specific KVWB plant asset."
         actions={
-          <SecondaryButton
-            size="sm"
-            leftIcon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate(ROUTES.VENDOR.DASHBOARD)}
-          >
-            Back to Dashboard
-          </SecondaryButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-800">
+              R1 · Single Asset / 15–240m
+            </span>
+            <SecondaryButton
+              size="sm"
+              leftIcon={<ArrowLeft className="h-4 w-4" />}
+              onClick={() => navigate(ROUTES.VENDOR.DASHBOARD)}
+            >
+              Back to Dashboard
+            </SecondaryButton>
+          </div>
         }
       />
 
@@ -265,20 +254,20 @@ export function VendorNewRequestPage() {
           onCreateAnother={handleResetForNewRequest}
         />
       ) : (
-        <form onSubmit={handleOpenReview} noValidate className="space-y-6">
+        <form onSubmit={handleOpenReview} noValidate className="space-y-4">
           {formError && (
             <div
               role="alert"
-              className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-900"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
             >
-              <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
-              <div className="space-y-1">
-                <p className="font-semibold">Submission Blocked</p>
+              <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold">Submission Blocked</p>
                 <p className="text-xs leading-relaxed text-red-800">{formError}</p>
                 {activeDuplicateGrant && (
                   <Link
                     to={ROUTES.VENDOR.GRANTS}
-                    className="inline-block pt-1 text-xs font-semibold text-red-900 underline hover:text-red-700"
+                    className="inline-block pt-0.5 text-xs font-semibold text-red-900 underline hover:text-red-700"
                   >
                     View Active Grant ({activeDuplicateGrant.id}) on My Grants →
                   </Link>
@@ -287,60 +276,21 @@ export function VendorNewRequestPage() {
             </div>
           )}
 
-          {/* Section A: Vendor Information (Read-Only) */}
-          <section aria-labelledby="section-vendor-info" className="gk-card p-6 space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                <UserCheck className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <h2 id="section-vendor-info" className="text-sm font-semibold text-slate-900">
-                  Section A · Vendor Information
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Populated automatically from your authenticated session (read-only).
-                </p>
-              </div>
-            </div>
+          {/* Compact Vendor Profile Strip */}
+          <VendorProfileStrip vendor={currentUser} />
 
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <dt className="text-[11px] font-medium text-slate-500">Vendor Name</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-900">{currentUser.name}</dd>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <dt className="text-[11px] font-medium text-slate-500">Company Name</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-900">
-                  {currentUser.organization}
-                </dd>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <dt className="text-[11px] font-medium text-slate-500">User Role</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-900">
-                  {getRoleLabel(currentUser.role)}
-                </dd>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-                <dt className="text-[11px] font-medium text-slate-500">Vendor ID</dt>
-                <dd className="mt-0.5 font-mono text-xs font-semibold text-slate-800">
-                  {currentUser.id}
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          {/* Section B: Select Plant Asset */}
-          <section aria-labelledby="section-select-asset" className="gk-card p-6 space-y-4">
-            <div className="border-b border-slate-100 pb-3.5">
+          {/* Plant Asset Selection */}
+          <section aria-labelledby="section-select-asset" className="gk-card p-4 sm:p-5 space-y-3">
+            <div>
               <h2 id="section-select-asset" className="text-sm font-semibold text-slate-900">
-                Section B · Select Plant Asset
+                Select Plant Asset
               </h2>
               <p className="text-xs text-slate-500">
-                Choose exactly one Kestrel Valley Water Board asset for this access request.
+                Choose exactly one asset for your temporary access request.
               </p>
             </div>
 
-            <AssetSelectorGrid
+            <AssetSelectionGrid
               assets={assets}
               selectedAssetId={selectedAssetId}
               disabled={isSubmitting}
@@ -357,13 +307,13 @@ export function VendorNewRequestPage() {
             {activeDuplicateGrant && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+                className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900"
               >
                 <ShieldAlert
                   className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
                   aria-hidden="true"
                 />
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   <p className="font-semibold">
                     Active Grant Already Exists ({activeDuplicateGrant.id})
                   </p>
@@ -386,157 +336,64 @@ export function VendorNewRequestPage() {
             )}
           </section>
 
-          {/* Section C: Reason for Access */}
-          <section aria-labelledby="section-reason" className="gk-card p-6 space-y-4">
-            <div className="border-b border-slate-100 pb-3.5">
-              <h2 id="section-reason" className="text-sm font-semibold text-slate-900">
-                Section C · Reason for Access
-              </h2>
-              <p className="text-xs text-slate-500">
-                Describe the specific maintenance task, telemetry verification, or fault check.
-              </p>
-            </div>
+          {/* Reason for Access */}
+          <AccessReasonField
+            value={purpose}
+            trimmedLength={trimmedPurpose.length}
+            disabled={isSubmitting}
+            error={fieldErrors.purpose}
+            onChange={(nextValue) => {
+              setPurpose(nextValue);
+              if (fieldErrors.purpose) {
+                setFieldErrors((prev) => ({ ...prev, purpose: undefined }));
+              }
+              if (formError) setFormError(null);
+            }}
+          />
 
-            <Textarea
-              label="Reason for Request"
-              required
-              rows={4}
-              maxLength={REASON_MAX_LENGTH + 50}
-              disabled={isSubmitting}
-              value={purpose}
-              error={fieldErrors.purpose}
-              placeholder="Explain why you need temporary access to this asset and what work you intend to perform."
-              onChange={(event) => {
-                setPurpose(event.target.value);
-                if (fieldErrors.purpose) {
-                  setFieldErrors((prev) => ({ ...prev, purpose: undefined }));
-                }
-                if (formError) setFormError(null);
-              }}
-            />
+          {/* Access Schedule & Calculated Access Window */}
+          <AccessScheduleFields
+            requestedStart={requestedStart}
+            durationMinutes={durationMinutes}
+            minStartValue={minStartValue}
+            timezoneLabel={timezoneLabel}
+            calculatedEndDate={calculatedEndDate}
+            disabled={isSubmitting}
+            startError={fieldErrors.requestedStart}
+            durationError={fieldErrors.durationMinutes}
+            onStartChange={(nextStart) => {
+              setRequestedStart(nextStart);
+              if (fieldErrors.requestedStart) {
+                setFieldErrors((prev) => ({ ...prev, requestedStart: undefined }));
+              }
+              if (formError) setFormError(null);
+            }}
+            onDurationChange={(nextMinutes) => {
+              setDurationMinutes(nextMinutes);
+              if (fieldErrors.durationMinutes) {
+                setFieldErrors((prev) => ({ ...prev, durationMinutes: undefined }));
+              }
+              if (formError) setFormError(null);
+            }}
+          />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-slate-500">
-                Minimum {REASON_MIN_LENGTH} characters, maximum {REASON_MAX_LENGTH} characters
-                (whitespace trimmed).
-              </span>
-              <span
-                className={cn(
-                  'font-mono font-semibold',
-                  trimmedPurpose.length > REASON_MAX_LENGTH
-                    ? 'text-red-600'
-                    : trimmedPurpose.length >= REASON_MIN_LENGTH
-                      ? 'text-emerald-700'
-                      : 'text-slate-600',
-                )}
-              >
-                {trimmedPurpose.length} / {REASON_MAX_LENGTH} characters
-              </span>
-            </div>
-          </section>
-
-          {/* Section D: Access Schedule */}
-          <section aria-labelledby="section-schedule" className="gk-card p-6 space-y-5">
-            <div className="flex flex-col gap-2 border-b border-slate-100 pb-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 id="section-schedule" className="text-sm font-semibold text-slate-900">
-                  Section D · Access Schedule
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Specify when the access window should begin and the required duration.
-                </p>
-              </div>
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600">
-                <Globe className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-                {timezoneLabel}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <DateTimeInput
-                label="Start Date and Time"
-                required
-                min={minStartValue}
-                disabled={isSubmitting}
-                value={requestedStart}
-                error={fieldErrors.requestedStart}
-                hint={`Evaluated in browser local time (${timezoneLabel}). Past times are rejected.`}
-                onChange={(event) => {
-                  setRequestedStart(event.target.value);
-                  if (fieldErrors.requestedStart) {
-                    setFieldErrors((prev) => ({ ...prev, requestedStart: undefined }));
-                  }
-                  if (formError) setFormError(null);
-                }}
-              />
-
-              <Select
-                label="Access Duration"
-                required
-                disabled={isSubmitting}
-                options={DURATION_OPTIONS}
-                value={String(durationMinutes)}
-                error={fieldErrors.durationMinutes}
-                hint="15-minute increments between 15 and 240 minutes."
-                onChange={(event) => {
-                  setDurationMinutes(Number(event.target.value));
-                  if (fieldErrors.durationMinutes) {
-                    setFieldErrors((prev) => ({ ...prev, durationMinutes: undefined }));
-                  }
-                  if (formError) setFormError(null);
-                }}
-              />
-            </div>
-
-            {/* Calculated End Time Summary (Read-Only) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                <CalendarClock className="h-4 w-4 text-sky-600" aria-hidden="true" />
-                <span>Calculated Access Window (Read-Only)</span>
-              </div>
-              <dl className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                <div>
-                  <dt className="font-medium text-slate-500">Start Time</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-slate-900">
-                    {requestedStart && !Number.isNaN(Date.parse(requestedStart))
-                      ? formatDateTime(new Date(requestedStart).toISOString())
-                      : 'Select start time'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-slate-500">Duration</dt>
-                  <dd className="mt-0.5 inline-flex items-center gap-1 font-mono font-semibold text-slate-900">
-                    <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                    <span>{durationMinutes} minutes</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-slate-500">Expected End Time</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-sky-800">
-                    {calculatedEndDate
-                      ? formatDateTime(calculatedEndDate.toISOString())
-                      : 'Pending valid start time'}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </section>
-
-          {/* Form Actions */}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {/* Compact Action Footer */}
+          <div className="gk-card flex flex-col-reverse gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <SecondaryButton
               type="button"
               disabled={isSubmitting}
               onClick={() => navigate(ROUTES.VENDOR.DASHBOARD)}
+              className="w-full sm:w-auto"
             >
               Cancel
             </SecondaryButton>
 
             <PrimaryButton
               type="submit"
-              size="lg"
+              size="md"
               disabled={isSubmitting}
               leftIcon={<CheckCircle2 className="h-4 w-4" />}
+              className="w-full sm:w-auto"
             >
               Review Request
             </PrimaryButton>
@@ -544,20 +401,23 @@ export function VendorNewRequestPage() {
         </form>
       )}
 
-      {selectedAsset && calculatedEndDate && requestedStart && !Number.isNaN(Date.parse(requestedStart)) && (
-        <RequestReviewModal
-          isOpen={isReviewOpen}
-          onClose={() => setIsReviewOpen(false)}
-          onConfirm={handleConfirmSubmit}
-          isSubmitting={isSubmitting}
-          vendor={currentUser}
-          asset={selectedAsset}
-          reason={trimmedPurpose}
-          startIso={new Date(requestedStart).toISOString()}
-          endIso={calculatedEndDate.toISOString()}
-          durationMinutes={durationMinutes}
-        />
-      )}
+      {selectedAsset &&
+        calculatedEndDate &&
+        requestedStart &&
+        !Number.isNaN(Date.parse(requestedStart)) && (
+          <RequestReviewModal
+            isOpen={isReviewOpen}
+            onClose={() => setIsReviewOpen(false)}
+            onConfirm={handleConfirmSubmit}
+            isSubmitting={isSubmitting}
+            vendor={currentUser}
+            asset={selectedAsset}
+            reason={trimmedPurpose}
+            startIso={new Date(requestedStart).toISOString()}
+            endIso={calculatedEndDate.toISOString()}
+            durationMinutes={durationMinutes}
+          />
+        )}
     </div>
   );
 }

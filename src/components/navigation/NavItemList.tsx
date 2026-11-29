@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { findNavMatchByPath } from '../../data';
 import type { NavSection } from '../../types';
 import { cn } from '../../utils';
 
@@ -13,6 +14,9 @@ export function NavItemList({
   collapsed = false,
   onNavigate,
 }: NavItemListProps) {
+  const { pathname } = useLocation();
+  const activeMatch = findNavMatchByPath(pathname);
+
   return (
     <nav aria-label="Primary navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {sections.map((section) => (
@@ -25,21 +29,23 @@ export function NavItemList({
           <ul className="space-y-1">
             {section.items.map((item) => {
               const Icon = item.icon;
+              const isActive = activeMatch?.item.id === item.id;
+
               return (
                 <li key={item.id}>
                   <NavLink
                     to={item.path}
+                    end
                     onClick={onNavigate}
                     title={collapsed ? item.label : undefined}
-                    className={({ isActive }) =>
-                      cn(
-                        'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
-                        collapsed && 'justify-center px-2',
-                        isActive
-                          ? 'bg-sky-500/15 text-cyan-300 ring-1 ring-inset ring-cyan-400/25'
-                          : 'text-slate-300 hover:bg-navy-800 hover:text-white',
-                      )
-                    }
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150',
+                      collapsed && 'justify-center px-2',
+                      isActive
+                        ? 'bg-sky-500/15 text-cyan-300 ring-1 ring-inset ring-cyan-400/25'
+                        : 'text-slate-300 hover:bg-navy-800 hover:text-white',
+                    )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {!collapsed && <span className="truncate">{item.label}</span>}

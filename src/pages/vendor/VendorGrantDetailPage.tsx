@@ -8,7 +8,7 @@ import {
   SecondaryButton,
 } from '../../components/common';
 import { GrantDetailsContent } from '../../components/vendor';
-import { useAuth, useNow } from '../../hooks';
+import { useAuth, useBackendSync, useNow } from '../../hooks';
 import { getVendorGrantById, recordGrantLifecycleEvent } from '../../services';
 import { ROUTES } from '../../utils';
 
@@ -17,13 +17,15 @@ export function VendorGrantDetailPage() {
   const { grantId = '' } = useParams<{ grantId: string }>();
   const { currentUser } = useAuth();
   const nowMs = useNow(1000);
+  const syncVersion = useBackendSync();
 
   const lookup = useMemo(() => {
+    void syncVersion;
     if (!currentUser) {
       return { found: false, authorized: false };
     }
     return getVendorGrantById(grantId, currentUser.id, nowMs);
-  }, [grantId, currentUser, nowMs]);
+  }, [grantId, currentUser, nowMs, syncVersion]);
 
   useEffect(() => {
     if (!currentUser || !grantId) return;
@@ -63,11 +65,6 @@ export function VendorGrantDetailPage() {
             ? 'Review approved access window, supervisor approvals, and grant lifecycle status.'
             : 'Grant ownership and availability check.'
         }
-        breadcrumbs={[
-          { label: 'Overview', href: ROUTES.VENDOR.DASHBOARD },
-          { label: 'My Grants', href: ROUTES.VENDOR.GRANTS },
-          { label: authorizedGrant ? authorizedGrant.id : 'Unavailable' },
-        ]}
         actions={
           <>
             <SecondaryButton
