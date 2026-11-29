@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { FileText, KeyRound, ShieldAlert } from 'lucide-react';
 import { useAuth, useToast } from '../../hooks';
 import { getSupervisorGrantById, revokeAccessGrant } from '../../services';
-import { hasPermission } from '../../utils';
+import { cn, hasPermission } from '../../utils';
 import { SecondaryButton } from '../common';
 import { Textarea } from '../forms';
 import { Modal } from '../modals';
-import { GrantDetailsContent } from '../vendor';
+import { GrantDetailsContent, RequestDetailsContent } from '../vendor';
 
 export interface SupervisorGrantReviewModalProps {
   grantId: string | null;
@@ -14,6 +14,8 @@ export interface SupervisorGrantReviewModalProps {
   onClose: () => void;
   onRevokeComplete: () => void;
 }
+
+type ModalTab = 'grant' | 'request';
 
 export function SupervisorGrantReviewModal({
   grantId,
@@ -24,6 +26,7 @@ export function SupervisorGrantReviewModal({
   const { currentUser } = useAuth();
   const { showToast } = useToast();
 
+  const [activeTab, setActiveTab] = useState<ModalTab>('grant');
   const [isConfirmingRevoke, setIsConfirmingRevoke] = useState(false);
   const [revocationReason, setRevocationReason] = useState('');
   const [reasonError, setReasonError] = useState<string | undefined>();
@@ -31,6 +34,7 @@ export function SupervisorGrantReviewModal({
   const [isRevoking, setIsRevoking] = useState(false);
 
   useEffect(() => {
+    setActiveTab('grant');
     setIsConfirmingRevoke(false);
     setRevocationReason('');
     setReasonError(undefined);
@@ -136,7 +140,58 @@ export function SupervisorGrantReviewModal({
         )}
 
         {!isConfirmingRevoke ? (
-          <GrantDetailsContent grant={grant} linkedRequest={linkedRequest} />
+          <>
+            {linkedRequest && (
+              <div
+                role="tablist"
+                aria-label="Grant inspection views"
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'grant'}
+                  onClick={() => setActiveTab('grant')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors',
+                    activeTab === 'grant'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900',
+                  )}
+                >
+                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Grant Details &amp; Approvals</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'request'}
+                  onClick={() => setActiveTab('request')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors',
+                    activeTab === 'request'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900',
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Associated Request ({linkedRequest.id})</span>
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'request' && linkedRequest ? (
+              <RequestDetailsContent request={linkedRequest} />
+            ) : (
+              <GrantDetailsContent
+                grant={grant}
+                linkedRequest={linkedRequest}
+                onInspectAssociatedRequest={
+                  linkedRequest ? () => setActiveTab('request') : undefined
+                }
+              />
+            )}
+          </>
         ) : (
           <div className="space-y-4">
             <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-950">
@@ -150,7 +205,8 @@ export function SupervisorGrantReviewModal({
                 </p>
                 <p className="leading-relaxed">
                   Revoking this grant immediately terminates {grant.vendorName}&apos;s access to{' '}
-                  {grant.assetCode} ({grant.assetName}). Revoked grants cannot be reactivated.
+                  {grant.assetCode} ({grant.assetName}). Other concurrent grants remain unaffected.
+                  Revoked grants cannot be reactivated.
                 </p>
               </div>
             </div>

@@ -1,4 +1,6 @@
+export * from './ActiveAccessSessionsSection';
 export * from './ActivePlantAccessSection';
+export * from './ConcurrentAccessOverview';
 export * from './HighRiskMonitoringSection';
 export * from './RecentApprovalActivitySection';
 export * from './RequiresAttentionSection';

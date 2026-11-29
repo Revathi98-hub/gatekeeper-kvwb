@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -21,12 +21,18 @@ import {
 } from '../common';
 import { DataTable, StatCard, type DataTableColumn } from '../dashboard';
 import { Input, Select } from '../forms';
-import { SupervisorGrantReviewModal } from '../supervisor';
+import {
+  ActiveAccessSessionsSection,
+  ConcurrentAccessOverview,
+  SupervisorGrantReviewModal,
+} from '../supervisor';
 import { useAuth, useBackendSync, useNow } from '../../hooks';
 import {
   getAllPlantGrants,
   getVendorGrantSummary,
   listMockAssets,
+  listMockUsersByRole,
+  recordGrantLifecycleEvent,
 } from '../../services';
 import type {
   AssetRiskLevel,
@@ -35,7 +41,13 @@ import type {
   GrantStatus,
   SelectOption,
 } from '../../types';
-import { cn, formatDateTime, hasPermission, isHighRiskAsset } from '../../utils';
+import {
+  cn,
+  computeConcurrentAccessOverview,
+  formatDateTime,
+  hasPermission,
+  isHighRiskAsset,
+} from '../../utils';
 
 export interface GrantManagementViewProps {
   eyebrow: string;
@@ -90,6 +102,7 @@ export function GrantManagementView({
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<GrantStatusFilter>('all');
+  const [vendorFilter, setVendorFilter] = useState<string>('all');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
   const [assetFilter, setAssetFilter] = useState<string>('all');
   const [selectedGrantId, setSelectedGrantId] = useState<string | null>(null);
@@ -98,6 +111,7 @@ export function GrantManagementView({
     void syncVersion;
     return listMockAssets();
   }, [syncVersion]);
+
   const assetOptions = useMemo<SelectOption[]>(
     () => [
       { value: 'all', label: 'All Assets' },
@@ -115,18 +129,64 @@ export function GrantManagementView({
     return getAllPlantGrants(nowMs);
   }, [nowMs, refreshKey, syncVersion]);
 
+  const vendorOptions = useMemo<SelectOption[]>(() => {
+    void syncVersion;
+    const vendorMap = new Map<string, string>();
+    for (const vendor of listMockUsersByRole('vendor')) {
+      vendorMap.set(vendor.id, `${vendor.name} · ${vendor.organization}`);
+    }
+    for (const grant of allGrants) {
+      if (!vendorMap.has(grant.vendorId)) {
+        vendorMap.set(grant.vendorId, `${grant.vendorName} · ${grant.vendorOrganization}`);
+      }
+    }
+    return [
+      { value: 'all', label: 'All Vendors' },
+      ...[...vendorMap.entries()]
+        .sort((a, b) => a[1].localeCompare(b[1]))
+        .map(([value, label]) => ({ value, label })),
+    ];
+  }, [allGrants, syncVersion]);
+
+  const previousStatusesRef = useRef<Map<string, GrantStatus>>(new Map());
+  useEffect(() => {
+    if (!currentUser) return;
+    const prevMap = previousStatusesRef.current;
+    for (const grant of allGrants) {
+      const prevStatus = prevMap.get(grant.id);
+      if (prevStatus === 'active' && grant.computedStatus === 'expired') {
+        recordGrantLifecycleEvent({
+          action: 'grant_expired',
+          actorId: currentUser.id,
+          actorName: currentUser.name,
+          actorRole: 'system',
+          grantId: grant.id,
+          assetId: grant.assetId,
+          summary: `Access grant ${grant.id} for ${grant.assetCode} (${grant.vendorName}) transitioned to Expired at window end.`,
+        });
+      }
+      prevMap.set(grant.id, grant.computedStatus);
+    }
+  }, [allGrants, currentUser]);
+
   const summary = useMemo(() => getVendorGrantSummary(allGrants), [allGrants]);
+  const concurrentOverview = useMemo(
+    () => computeConcurrentAccessOverview(allGrants, nowMs),
+    [allGrants, nowMs],
+  );
   const canRevokeRole = hasPermission(currentUser?.role, 'grant:revoke');
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
     statusFilter !== 'all' ||
+    vendorFilter !== 'all' ||
     riskFilter !== 'all' ||
     assetFilter !== 'all';
 
   const handleClearFilters = () => {
     setSearchQuery('');
     setStatusFilter('all');
+    setVendorFilter('all');
     setRiskFilter('all');
     setAssetFilter('all');
   };
@@ -136,6 +196,7 @@ export function GrantManagementView({
 
     return allGrants.filter((grant) => {
       if (statusFilter !== 'all' && grant.computedStatus !== statusFilter) return false;
+      if (vendorFilter !== 'all' && grant.vendorId !== vendorFilter) return false;
       if (riskFilter !== 'all' && grant.riskLevel !== riskFilter) return false;
       if (assetFilter !== 'all' && grant.assetId !== assetFilter) return false;
 
@@ -145,6 +206,7 @@ export function GrantManagementView({
           grant.requestId.toLowerCase().includes(query) ||
           grant.vendorName.toLowerCase().includes(query) ||
           grant.vendorOrganization.toLowerCase().includes(query) ||
+          grant.assetId.toLowerCase().includes(query) ||
           grant.assetCode.toLowerCase().includes(query) ||
           grant.assetName.toLowerCase().includes(query);
         if (!matches) return false;
@@ -152,7 +214,7 @@ export function GrantManagementView({
 
       return true;
     });
-  }, [allGrants, assetFilter, riskFilter, searchQuery, statusFilter]);
+  }, [allGrants, assetFilter, riskFilter, searchQuery, statusFilter, vendorFilter]);
 
   const columns = useMemo<DataTableColumn<EnrichedAccessGrant>[]>(
     () => [
@@ -238,6 +300,15 @@ export function GrantManagementView({
         ),
       },
       {
+        key: 'approvals',
+        header: 'Approvals',
+        render: (row) => (
+          <span className="text-xs font-medium text-slate-700">
+            {row.approvedBy.length > 0 ? row.approvedBy.join(' & ') : '—'}
+          </span>
+        ),
+      },
+      {
         key: 'status',
         header: 'Grant Status',
         render: (row) => <StatusBadge status={row.computedStatus} />,
@@ -317,6 +388,7 @@ export function GrantManagementView({
         }
       />
 
+      {/* Summary Cards */}
       <section
         aria-label="Grant management summary"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
@@ -329,7 +401,7 @@ export function GrantManagementView({
           icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
         />
         <StatCard
-          label="Active"
+          label="Currently Active"
           value={summary.active}
           sublabel="Currently open sessions"
           tone="green"
@@ -358,197 +430,236 @@ export function GrantManagementView({
         />
       </section>
 
-      <section aria-label="Search and filter grants" className="gk-card p-5 space-y-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <Input
-              label="Search grants"
-              placeholder="Grant ID, Request ID, vendor, company, asset..."
-              value={searchQuery}
-              leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
-              onChange={(event) => setSearchQuery(event.target.value)}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <Select
-              label="Status"
-              options={STATUS_OPTIONS}
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as GrantStatusFilter)}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <Select
-              label="Risk Level"
-              options={RISK_OPTIONS}
-              value={riskFilter}
-              onChange={(event) => setRiskFilter(event.target.value as RiskFilter)}
-            />
-          </div>
-          <div className="md:col-span-3">
-            <Select
-              label="Asset"
-              options={assetOptions}
-              value={assetFilter}
-              onChange={(event) => setAssetFilter(event.target.value)}
-            />
-          </div>
-        </div>
+      {/* Concurrent Access Overview */}
+      <ConcurrentAccessOverview
+        overview={concurrentOverview}
+        onInspectGrant={setSelectedGrantId}
+      />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
-          <p className="font-medium text-slate-600">
-            Showing <span className="font-semibold text-slate-900">{filteredGrants.length}</span> of{' '}
-            <span className="font-semibold text-slate-900">{allGrants.length}</span> grants
+      {/* Currently Active Access Sessions */}
+      <ActiveAccessSessionsSection
+        activeGrants={concurrentOverview.activeGrants}
+        nowMs={nowMs}
+        canRevoke={canRevokeRole}
+        onInspectGrant={setSelectedGrantId}
+      />
+
+      {/* All Grants Search & Filter Ledger */}
+      <section aria-labelledby="all-grants-ledger-heading" className="space-y-4">
+        <div>
+          <h2 id="all-grants-ledger-heading" className="text-base font-semibold text-slate-900">
+            All Access Grants Ledger
+          </h2>
+          <p className="text-xs text-slate-500">
+            Filter and inspect all active, scheduled, expired, and revoked plant grants in one
+            place. Each grant must be individually confirmed before revocation.
           </p>
-
-          {hasActiveFilters && (
-            <SecondaryButton
-              size="sm"
-              variant="ghost"
-              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-              onClick={handleClearFilters}
-            >
-              Clear Filters
-            </SecondaryButton>
-          )}
         </div>
-      </section>
 
-      {filteredGrants.length === 0 ? (
-        <EmptyState
-          icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
-          title="No grants match your filters"
-          description="Adjust or clear your search query, status, risk level, or asset filter."
-          action={
-            hasActiveFilters ? (
+        <section aria-label="Search and filter grants" className="gk-card p-5 space-y-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="md:col-span-4">
+              <Input
+                label="Search grants"
+                placeholder="Grant ID, Request ID, vendor, asset..."
+                value={searchQuery}
+                leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}
+                onChange={(event) => setSearchQuery(event.target.value)}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Select
+                label="Status"
+                options={STATUS_OPTIONS}
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as GrantStatusFilter)}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Select
+                label="Vendor"
+                options={vendorOptions}
+                value={vendorFilter}
+                onChange={(event) => setVendorFilter(event.target.value)}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Select
+                label="Asset"
+                options={assetOptions}
+                value={assetFilter}
+                onChange={(event) => setAssetFilter(event.target.value)}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Select
+                label="Risk Level"
+                options={RISK_OPTIONS}
+                value={riskFilter}
+                onChange={(event) => setRiskFilter(event.target.value as RiskFilter)}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+            <p className="font-medium text-slate-600">
+              Showing <span className="font-semibold text-slate-900">{filteredGrants.length}</span>{' '}
+              of <span className="font-semibold text-slate-900">{allGrants.length}</span> grants
+            </p>
+
+            {hasActiveFilters && (
               <SecondaryButton
                 size="sm"
+                variant="ghost"
                 leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
                 onClick={handleClearFilters}
               >
                 Clear Filters
               </SecondaryButton>
-            ) : undefined
-          }
-        />
-      ) : (
-        <>
-          <div className="hidden xl:block">
-            <DataTable
-              columns={columns}
-              data={filteredGrants}
-              keyExtractor={(row) => row.id}
-            />
+            )}
           </div>
+        </section>
 
-          <div className="space-y-3 xl:hidden">
-            {filteredGrants.map((grant) => {
-              const revocable =
-                canRevokeRole &&
-                (grant.computedStatus === 'active' || grant.computedStatus === 'scheduled');
-              const highRisk = isHighRiskAsset(grant.riskLevel);
-              return (
-                <article
-                  key={grant.id}
-                  className={cn(
-                    'gk-card p-4 space-y-3',
-                    grant.computedStatus === 'active' && 'border-emerald-200/90',
-                  )}
+        {filteredGrants.length === 0 ? (
+          <EmptyState
+            icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
+            title="No grants match your filters"
+            description="Adjust or clear your search query, status, vendor, risk level, or asset filter."
+            action={
+              hasActiveFilters ? (
+                <SecondaryButton
+                  size="sm"
+                  leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                  onClick={handleClearFilters}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-slate-900">
-                          {grant.id}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-400">
-                          {grant.requestId}
-                        </span>
+                  Clear Filters
+                </SecondaryButton>
+              ) : undefined
+            }
+          />
+        ) : (
+          <>
+            <div className="hidden xl:block">
+              <DataTable
+                columns={columns}
+                data={filteredGrants}
+                keyExtractor={(row) => row.id}
+              />
+            </div>
+
+            <div className="space-y-3 xl:hidden">
+              {filteredGrants.map((grant) => {
+                const revocable =
+                  canRevokeRole &&
+                  (grant.computedStatus === 'active' || grant.computedStatus === 'scheduled');
+                const highRisk = isHighRiskAsset(grant.riskLevel);
+                return (
+                  <article
+                    key={grant.id}
+                    className={cn(
+                      'gk-card p-4 space-y-3',
+                      grant.computedStatus === 'active' && 'border-emerald-200/90',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-slate-900">
+                            {grant.id}
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-400">
+                            {grant.requestId}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              'rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold',
+                              highRisk
+                                ? 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300'
+                                : 'bg-navy-900 text-cyan-300',
+                            )}
+                          >
+                            {grant.assetCode}
+                          </span>
+                          <span className="text-sm font-semibold text-slate-900">
+                            {grant.assetName}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          <strong className="text-slate-800">{grant.vendorName}</strong> ·{' '}
+                          {grant.vendorOrganization}
+                        </p>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            'rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold',
-                            highRisk
-                              ? 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300'
-                              : 'bg-navy-900 text-cyan-300',
-                          )}
-                        >
-                          {grant.assetCode}
-                        </span>
-                        <span className="text-sm font-semibold text-slate-900">
-                          {grant.assetName}
-                        </span>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <RiskBadge level={grant.riskLevel} />
+                        <StatusBadge status={grant.computedStatus} />
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-600">
-                        <strong className="text-slate-800">{grant.vendorName}</strong> ·{' '}
-                        {grant.vendorOrganization}
-                      </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <RiskBadge level={grant.riskLevel} />
-                      <StatusBadge status={grant.computedStatus} />
-                    </div>
-                  </div>
+                    <dl className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 text-xs">
+                      <div>
+                        <dt className="text-slate-500">Start Time</dt>
+                        <dd className="font-mono text-slate-800">
+                          {formatDateTime(grant.startsAt)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Expiry Time</dt>
+                        <dd className="font-mono text-slate-800">
+                          {formatDateTime(grant.expiresAt)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Approved By</dt>
+                        <dd className="font-medium text-slate-800">
+                          {grant.approvedBy.join(' & ')}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Remaining Duration</dt>
+                        <dd className="mt-0.5">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold',
+                              REMAINING_BADGE_CLASSES[grant.computedStatus],
+                            )}
+                          >
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            <span>{grant.remainingLabel}</span>
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
 
-                  <dl className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 text-xs">
-                    <div>
-                      <dt className="text-slate-500">Start Time</dt>
-                      <dd className="font-mono text-slate-800">{formatDateTime(grant.startsAt)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Expiry Time</dt>
-                      <dd className="font-mono text-slate-800">{formatDateTime(grant.expiresAt)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Approved By</dt>
-                      <dd className="font-medium text-slate-800">
-                        {grant.approvedBy.join(' & ')}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Remaining Duration</dt>
-                      <dd className="mt-0.5">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold',
-                            REMAINING_BADGE_CLASSES[grant.computedStatus],
-                          )}
-                        >
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          <span>{grant.remainingLabel}</span>
-                        </span>
-                      </dd>
-                    </div>
-                  </dl>
-
-                  {revocable ? (
-                    <SecondaryButton
-                      size="sm"
-                      variant="danger"
-                      fullWidth
-                      leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
-                      onClick={() => setSelectedGrantId(grant.id)}
-                    >
-                      Revoke Access
-                    </SecondaryButton>
-                  ) : (
-                    <SecondaryButton
-                      size="sm"
-                      fullWidth
-                      leftIcon={<Eye className="h-3.5 w-3.5" />}
-                      onClick={() => setSelectedGrantId(grant.id)}
-                    >
-                      View Details
-                    </SecondaryButton>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </>
-      )}
+                    {revocable ? (
+                      <SecondaryButton
+                        size="sm"
+                        variant="danger"
+                        fullWidth
+                        leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
+                        onClick={() => setSelectedGrantId(grant.id)}
+                      >
+                        Revoke Access
+                      </SecondaryButton>
+                    ) : (
+                      <SecondaryButton
+                        size="sm"
+                        fullWidth
+                        leftIcon={<Eye className="h-3.5 w-3.5" />}
+                        onClick={() => setSelectedGrantId(grant.id)}
+                      >
+                        View Details
+                      </SecondaryButton>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </section>
 
       <SupervisorGrantReviewModal
         grantId={selectedGrantId}

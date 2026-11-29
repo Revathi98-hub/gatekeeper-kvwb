@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
+import { useAuth } from '../../hooks';
 import { getMockAssetById } from '../../services';
 import type { AccessRequest, EnrichedAccessGrant, GrantStatus } from '../../types';
 import {
@@ -16,6 +17,7 @@ export interface GrantDetailsContentProps {
   grant: EnrichedAccessGrant;
   linkedRequest?: AccessRequest;
   onNavigateToRequest?: () => void;
+  onInspectAssociatedRequest?: () => void;
 }
 
 const REMAINING_PILL_CLASSES: Record<GrantStatus, string> = {
@@ -29,7 +31,9 @@ export function GrantDetailsContent({
   grant,
   linkedRequest,
   onNavigateToRequest,
+  onInspectAssociatedRequest,
 }: GrantDetailsContentProps) {
+  const { currentUser } = useAuth();
   const asset = getMockAssetById(grant.assetId);
   const riskLevel = asset?.riskLevel ?? grant.riskLevel;
   const highRisk = isHighRiskAsset(riskLevel);
@@ -67,13 +71,25 @@ export function GrantDetailsContent({
             <dt className="font-medium text-slate-500">Related Request ID</dt>
             <dd className="mt-0.5 font-mono font-semibold">
               {linkedRequest ? (
-                <Link
-                  to={`${ROUTES.VENDOR.REQUESTS}/${grant.requestId}`}
-                  onClick={onNavigateToRequest}
-                  className="text-sky-700 underline hover:text-sky-800"
-                >
-                  {grant.requestId}
-                </Link>
+                onInspectAssociatedRequest ? (
+                  <button
+                    type="button"
+                    onClick={onInspectAssociatedRequest}
+                    className="text-sky-700 underline hover:text-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
+                  >
+                    {grant.requestId}
+                  </button>
+                ) : currentUser?.role === 'vendor' ? (
+                  <Link
+                    to={`${ROUTES.VENDOR.REQUESTS}/${grant.requestId}`}
+                    onClick={onNavigateToRequest}
+                    className="text-sky-700 underline hover:text-sky-800"
+                  >
+                    {grant.requestId}
+                  </Link>
+                ) : (
+                  <span className="text-slate-800">{grant.requestId}</span>
+                )
               ) : (
                 <span className="text-slate-800">{grant.requestId}</span>
               )}

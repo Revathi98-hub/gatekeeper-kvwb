@@ -93,6 +93,115 @@ export function computeRemainingGrantTime(
   return `${formatCountdownMs(remainingMs)} remaining`;
 }
 
+export const APPROACHING_EXPIRY_WINDOW_MS = 30 * 60 * 1000;
+
+export function isGrantApproachingExpiry(
+  grant: Pick<EnrichedAccessGrant, 'computedStatus' | 'expiresAt'>,
+  nowMs: number = Date.now(),
+  thresholdMs: number = APPROACHING_EXPIRY_WINDOW_MS,
+): boolean {
+  if (grant.computedStatus !== 'active') return false;
+  const endMs = Date.parse(grant.expiresAt);
+  if (Number.isNaN(endMs)) return false;
+  const remainingMs = endMs - nowMs;
+  return remainingMs > 0 && remainingMs <= thresholdMs;
+}
+
+export interface ConcurrentVendorSummary {
+  vendorId: string;
+  vendorName: string;
+  vendorOrganization: string;
+  activeCount: number;
+}
+
+export interface ConcurrentAssetSummary {
+  assetId: string;
+  assetCode: string;
+  assetName: string;
+  riskLevel: AssetRiskLevel;
+  activeCount: number;
+}
+
+export interface ConcurrentAccessOverviewData {
+  activeGrants: EnrichedAccessGrant[];
+  activeGrantCount: number;
+  activeVendorCount: number;
+  activeVendors: ConcurrentVendorSummary[];
+  activeAssets: ConcurrentAssetSummary[];
+  approachingExpiryGrants: EnrichedAccessGrant[];
+  highRiskActiveGrants: EnrichedAccessGrant[];
+  hasMultipleHighRiskActive: boolean;
+}
+
+export function computeConcurrentAccessOverview(
+  grants: readonly EnrichedAccessGrant[],
+  nowMs: number = Date.now(),
+): ConcurrentAccessOverviewData {
+  const activeGrants = grants
+    .filter((grant) => grant.computedStatus === 'active')
+    .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+
+  const vendorMap = new Map<string, ConcurrentVendorSummary>();
+  const assetMap = new Map<string, ConcurrentAssetSummary>();
+  const approachingExpiryGrants: EnrichedAccessGrant[] = [];
+  const highRiskActiveGrants: EnrichedAccessGrant[] = [];
+
+  for (const grant of activeGrants) {
+    const existingVendor = vendorMap.get(grant.vendorId);
+    if (existingVendor) {
+      existingVendor.activeCount += 1;
+    } else {
+      vendorMap.set(grant.vendorId, {
+        vendorId: grant.vendorId,
+        vendorName: grant.vendorName,
+        vendorOrganization: grant.vendorOrganization,
+        activeCount: 1,
+      });
+    }
+
+    const existingAsset = assetMap.get(grant.assetId);
+    if (existingAsset) {
+      existingAsset.activeCount += 1;
+    } else {
+      assetMap.set(grant.assetId, {
+        assetId: grant.assetId,
+        assetCode: grant.assetCode,
+        assetName: grant.assetName,
+        riskLevel: grant.riskLevel,
+        activeCount: 1,
+      });
+    }
+
+    if (isGrantApproachingExpiry(grant, nowMs)) {
+      approachingExpiryGrants.push(grant);
+    }
+
+    if (isHighRiskAsset(grant.riskLevel)) {
+      highRiskActiveGrants.push(grant);
+    }
+  }
+
+  const activeVendors = [...vendorMap.values()].sort(
+    (a, b) => b.activeCount - a.activeCount || a.vendorName.localeCompare(b.vendorName),
+  );
+  const activeAssets = [...assetMap.values()].sort(
+    (a, b) =>
+      Number(isHighRiskAsset(b.riskLevel)) - Number(isHighRiskAsset(a.riskLevel)) ||
+      a.assetCode.localeCompare(b.assetCode),
+  );
+
+  return {
+    activeGrants,
+    activeGrantCount: activeGrants.length,
+    activeVendorCount: activeVendors.length,
+    activeVendors,
+    activeAssets,
+    approachingExpiryGrants,
+    highRiskActiveGrants,
+    hasMultipleHighRiskActive: highRiskActiveGrants.length >= 2,
+  };
+}
+
 export function enrichGrantWithAsset(
   grant: AccessGrant,
   nowMs: number = Date.now(),
