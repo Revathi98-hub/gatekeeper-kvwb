@@ -1,0 +1,51 @@
+import type { User } from '../types';
+
+export const MOCK_USERS: readonly User[] = [
+  {
+    id: 'user-asha',
+    name: 'Asha',
+    email: 'asha.supervisor@kvwb.gov.example',
+    role: 'supervisor',
+    organization: 'Kestrel Valley Water Board (KVWB)',
+    shift: 'Day shift',
+    jobTitle: 'Operations Supervisor · Day Shift',
+    status: 'active',
+  },
+  {
+    id: 'user-joel',
+    name: 'Joel',
+    email: 'joel.supervisor@kvwb.gov.example',
+    role: 'supervisor',
+    organization: 'Kestrel Valley Water Board (KVWB)',
+    shift: 'Night shift',
+    jobTitle: 'Operations Supervisor · Night Shift',
+    status: 'active',
+  },
+  {
+    id: 'user-karan',
+    name: 'Karan',
+    email: 'karan@aquilonpumps.example',
+    role: 'vendor',
+    organization: 'Aquilon Pumps',
+    jobTitle: 'Field Drive & Pump Specialist',
+    status: 'active',
+  },
+  {
+    id: 'user-meera',
+    name: 'Meera',
+    email: 'meera@brightlinecontrols.example',
+    role: 'vendor',
+    organization: 'Brightline Controls',
+    jobTitle: 'Senior PLC Integration Engineer',
+    status: 'active',
+  },
+  {
+    id: 'user-plant-admin',
+    name: 'Plant Administrator',
+    email: 'plant.admin@kvwb.gov.example',
+    role: 'admin',
+    organization: 'Kestrel Valley Water Board (KVWB)',
+    jobTitle: 'OT Security & Plant Administrator',
+    status: 'active',
+  },
+];
